@@ -113,7 +113,22 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     engine.setMode(mode);
   }, [engine, mode]);
 
-  // Attempt to start sound immediately by default when allowed by browser policy.
+  // Sync React state if the browser promotes AudioContext to running automatically
+  useEffect(() => {
+    engine.setStateChangeListener((running) => {
+      if (running && isSessionArmedRef.current) {
+        setIsSoundOn(true);
+        setIsSessionArmed(false);
+        const getter = preloaderElapsedRef.current;
+        if (getter) {
+          engine.syncPreloaderMidpoint(getter());
+        }
+      }
+    });
+    return () => engine.setStateChangeListener(null);
+  }, [engine]);
+
+  // Attempt to start sound immediately on page load when permitted by browser policy.
   useEffect(() => {
     if (!isSupported || !isSessionArmedRef.current || isSoundOnRef.current) return;
 
@@ -136,9 +151,17 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   }, [engine, isSupported]);
 
   // If autoplay policy suspended AudioContext on initial load, unlock seamlessly
-  // on the visitor's first interaction anywhere on the page.
+  // on the visitor's first valid activation gesture (including iOS touchend/click).
   useEffect(() => {
     if (!isSessionArmed || isSoundOn || !isSupported) return;
+
+    const events = ['pointerdown', 'click', 'touchend', 'keydown'] as const;
+
+    const removeListeners = () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, unlockOnGesture, { capture: true });
+      }
+    };
 
     const unlockOnGesture = async (event: Event) => {
       const target = event.target as Element | null;
@@ -149,11 +172,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       ) {
         return;
       }
-      window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
-      window.removeEventListener('keydown', unlockOnGesture, { capture: true });
 
       const ok = await engine.enable({ playWelcome: false });
       if (ok && isSessionArmedRef.current) {
+        removeListeners();
         setIsSoundOn(true);
         setIsSessionArmed(false);
         const getter = preloaderElapsedRef.current;
@@ -164,13 +186,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     };
 
     const opts = { capture: true, passive: true } as const;
-    window.addEventListener('pointerdown', unlockOnGesture, opts);
-    window.addEventListener('keydown', unlockOnGesture, opts);
+    for (const evt of events) {
+      window.addEventListener(evt, unlockOnGesture, opts);
+    }
 
-    return () => {
-      window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
-      window.removeEventListener('keydown', unlockOnGesture, { capture: true });
-    };
+    return removeListeners;
   }, [engine, isSessionArmed, isSoundOn, isSupported]);
 
   // Smooth fade-down on tab hide, smooth restore on return, clean fade on pagehide

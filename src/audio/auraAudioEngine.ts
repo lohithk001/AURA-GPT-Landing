@@ -69,6 +69,7 @@ export class AuraAudioEngine {
 
   private bedStarted = false;
   private isEnabled = false;
+  private wantsEnabled = false;
   private isDucked = false;
   private mode: AudioCueMode = 'full';
   private scrollDepth = 0;
@@ -78,6 +79,7 @@ export class AuraAudioEngine {
   private lastCueTimes = new Map<string, number>();
   private activeVoices = new Set<ActiveVoice>();
   private suspendTimer: number | null = null;
+  private onStateChangeCb: ((running: boolean) => void) | null = null;
 
   private get targetMasterGain(): number {
     // Calm mode (reduced-motion / reduced-audio) cuts ceiling gain by ~6dB.
@@ -101,9 +103,21 @@ export class AuraAudioEngine {
     if (!this.ctx) {
       this.ctx = new AudioCtx({ latencyHint: 'interactive' });
       this.buildGraph(this.ctx);
+      this.ctx.addEventListener('statechange', () => {
+        const running = this.ctx?.state === 'running';
+        if (running && this.wantsEnabled && !this.isDucked) {
+          this.isEnabled = true;
+          this.ensureBedAndFadeIn(this.ctx!);
+        }
+        this.onStateChangeCb?.(Boolean(running && this.isEnabled));
+      });
     }
 
     return this.ctx;
+  }
+
+  public setStateChangeListener(cb: ((running: boolean) => void) | null): void {
+    this.onStateChangeCb = cb;
   }
 
   public getState(): AudioContextState | 'uninitialized' {
@@ -181,10 +195,12 @@ export class AuraAudioEngine {
   }
 
   /**
-   * Activate sound from an explicit user interaction. Smoothly fades in the
-   * atmospheric bed and returns whether audio is actively running.
+   * Activate sound immediately. Sets up the ambient bed synchronously when the
+   * browser permits autoplay (no microtask lag behind the Preloader timeline),
+   * and gracefully waits for browser gesture unlock otherwise.
    */
   public async enable(options?: { playWelcome?: boolean }): Promise<boolean> {
+    this.wantsEnabled = true;
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return false;
 
@@ -193,12 +209,16 @@ export class AuraAudioEngine {
       this.suspendTimer = null;
     }
 
-    try {
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
+    if (ctx.state === 'suspended') {
+      try {
+        // Race with a short timeout so blocked autoplay never hangs the caller.
+        await Promise.race([
+          ctx.resume(),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 250)),
+        ]);
+      } catch {
+        return false;
       }
-    } catch {
-      return false;
     }
 
     if (ctx.state !== 'running') {
@@ -207,6 +227,19 @@ export class AuraAudioEngine {
 
     this.isEnabled = true;
     this.isDucked = false;
+    this.ensureBedAndFadeIn(ctx);
+
+    // Subtle confirmation resonance when enabled outside the preloader so the
+    // visitor immediately perceives the refined sonic signature.
+    if (options?.playWelcome) {
+      this.playLogoResonance(0.06, this.mode === 'calm' ? 0.42 : 0.68);
+    }
+
+    return true;
+  }
+
+  private ensureBedAndFadeIn(ctx: AudioContext): void {
+    if (!this.masterGain) return;
 
     if (!this.bedStarted) {
       this.startAmbientBed(ctx);
@@ -224,20 +257,13 @@ export class AuraAudioEngine {
     );
 
     this.applyScrollDepth(this.scrollDepth, 0.8);
-
-    // Subtle confirmation resonance when enabled outside the preloader so the
-    // visitor immediately perceives the refined sonic signature.
-    if (options?.playWelcome) {
-      this.playLogoResonance(0.06, this.mode === 'calm' ? 0.42 : 0.68);
-    }
-
-    return true;
   }
 
   /**
    * Smoothly fade audio to silence and suspend the AudioContext to save CPU.
    */
   public disable(fadeDuration = FADE_OUT_SEC): void {
+    this.wantsEnabled = false;
     this.isEnabled = false;
     this.cancelScheduledTimers();
 
@@ -332,7 +358,9 @@ export class AuraAudioEngine {
   public syncPreloaderMidpoint(elapsedSec: number): void {
     if (!this.canPlayCue()) return;
 
-    if (elapsedSec > 1.25) {
+    if (elapsedSec <= 0.35) {
+      this.playOriginIgnite(0);
+    } else if (elapsedSec > 1.25) {
       // Emblem already solidified; offer a delicate resonance so feedback is immediate.
       this.playLogoResonance(0.02, 0.62);
     } else if (elapsedSec > 0.68 && elapsedSec < 1.08) {
