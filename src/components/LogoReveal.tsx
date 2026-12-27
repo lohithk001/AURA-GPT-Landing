@@ -5,6 +5,7 @@ import { AuraLogo } from './AuraLogo';
 import { AuraWordmark } from './AuraWordmark';
 import { SITE_CONFIG } from '../config/site';
 import { MOTION } from '../animations/motionConfig';
+import { useAuraAudio } from '../audio/AudioContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -29,6 +30,7 @@ export function LogoReveal({
 }: LogoRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  const { engine } = useAuraAudio();
 
   useEffect(() => {
     const el = containerRef.current;
@@ -84,6 +86,7 @@ export function LogoReveal({
             clipPath: 'inset(0% 0% 0% 0%)',
             duration: 0.85,
             stagger: 0.1,
+            onStart: () => engine.playLogoResonance(0, 0.72),
           },
           '-=0.45'
         )
@@ -110,7 +113,15 @@ export function LogoReveal({
       }
 
       if (sweep) {
-        tl.to(sweep, { opacity: 0.9, duration: 0.2 }, '-=0.35')
+        tl.to(
+          sweep,
+          {
+            opacity: 0.9,
+            duration: 0.2,
+            onStart: () => engine.playSpatialWhoosh(0, 1.0, 'ltr', 0.056),
+          },
+          '-=0.35'
+        )
           .to(
             sweep,
             {
@@ -125,7 +136,7 @@ export function LogoReveal({
     }, el);
 
     return () => ctx.revert();
-  }, [reducedMotion, triggerOnScroll]);
+  }, [engine, reducedMotion, triggerOnScroll]);
 
   return (
     <div

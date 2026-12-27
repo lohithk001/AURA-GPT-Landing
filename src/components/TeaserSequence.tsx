@@ -7,6 +7,7 @@ import { HorizonFlare } from './HorizonFlare';
 import { LogoReveal } from './LogoReveal';
 import { SITE_CONFIG } from '../config/site';
 import { MOTION } from '../animations/motionConfig';
+import { useAuraAudio } from '../audio/AudioContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -24,6 +25,7 @@ export function TeaserSequence() {
   const rootRef = useRef<HTMLDivElement>(null);
   const identityMarkRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  const { engine } = useAuraAudio();
 
   useEffect(() => {
     const root = rootRef.current;
@@ -49,6 +51,7 @@ export function TeaserSequence() {
             start: 'top 72%',
             end: 'bottom 35%',
             scrub: 0.65,
+            onEnter: () => engine.playChapterCue('identity'),
           },
         });
 
@@ -174,6 +177,7 @@ export function TeaserSequence() {
             trigger: compB,
             start: 'top 68%',
             once: true,
+            onEnter: () => engine.playChapterCue('wordmark'),
           },
         });
 
@@ -205,6 +209,7 @@ export function TeaserSequence() {
             start: 'top 72%',
             end: 'center 42%',
             scrub: 0.65,
+            onEnter: () => engine.playChapterCue('anticipation'),
           },
         });
 
@@ -250,24 +255,35 @@ export function TeaserSequence() {
         });
 
         tlD
-          .to(title, {
-            yPercent: 0,
-            opacity: 1,
-            duration: 1.05,
-            ease: MOTION.gsapEditorial,
-          })
-          .to(sweep, { opacity: 0.9, duration: 0.2 }, '-=0.45')
+          .call(() => engine.playReverseSwell(0, 0.56, 0.1), undefined, 0)
+          .to(
+            title,
+            {
+              yPercent: 0,
+              opacity: 1,
+              duration: 1.05,
+              ease: MOTION.gsapEditorial,
+            },
+            0
+          )
+          .call(() => engine.playCinematicImpact(0, 0.58), undefined, 0.46)
+          .call(
+            () => engine.playSpatialWhoosh(0, 1.2, 'ltr', 0.072),
+            undefined,
+            0.6
+          )
+          .to(sweep, { opacity: 0.9, duration: 0.2 }, 0.6)
           .to(
             sweep,
             { xPercent: 120, duration: 1.2, ease: MOTION.gsapSweep },
-            '<'
+            0.6
           )
-          .to(sweep, { opacity: 0, duration: 0.3 }, '-=0.25');
+          .to(sweep, { opacity: 0, duration: 0.3 }, 1.55);
       }
     }, root);
 
     return () => ctx.revert();
-  }, [reducedMotion]);
+  }, [engine, reducedMotion]);
 
   // Whisper-subtle desktop pointer depth response on Composition A mark
   const handleIdentityMove = (event: PointerEvent<HTMLElement>) => {

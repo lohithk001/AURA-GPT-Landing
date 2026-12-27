@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AuraLogo } from './AuraLogo';
 import { AuraWordmark } from './AuraWordmark';
+import { SoundToggle } from './SoundToggle';
 import { MOTION } from '../animations/motionConfig';
 
 interface HeaderProps {
@@ -78,13 +79,15 @@ export function Header({ visible }: HeaderProps) {
           <AuraWordmark className="h-[10px] md:h-[11px] w-auto text-white" />
         </a>
 
-        <div className="pointer-events-auto flex items-center gap-6 md:gap-8">
+        <div className="pointer-events-auto flex items-center gap-4 sm:gap-6 md:gap-8">
           <span
             className="hidden sm:inline-block font-mono text-[10px] tracking-[0.22em] text-[#8A8A8A] tabular-nums"
             aria-hidden="true"
           >
             {activeIndex} / 05
           </span>
+
+          <SoundToggle variant="header" />
 
           <a
             href="#notify"

@@ -10,12 +10,15 @@ import { Hero } from './components/Hero';
 import { TeaserSequence } from './components/TeaserSequence';
 import { Newsletter } from './components/Newsletter';
 import { Footer } from './components/Footer';
+import { AudioProvider, useAuraAudio } from './audio/AudioContext';
 import { getPrefersReducedMotion, useReducedMotion } from './hooks/useReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export function App() {
+function AuraLandingContent() {
   const reducedMotion = useReducedMotion();
+  const { engine } = useAuraAudio();
+
   const [introDone, setIntroDone] = useState<boolean>(() =>
     getPrefersReducedMotion()
   );
@@ -69,6 +72,34 @@ export function App() {
     };
   }, [reducedMotion]);
 
+  // Gently modulate ambient drone & texture warmth with scroll progress
+  useEffect(() => {
+    let rafId = 0;
+
+    const update = () => {
+      const docHeight =
+        document.documentElement.scrollHeight - window.innerHeight;
+      const progress =
+        docHeight > 0 ? Math.min(Math.max(window.scrollY / docHeight, 0), 1) : 0;
+      engine.setScrollDepth(progress);
+    };
+
+    const onScroll = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [engine]);
+
   // Refresh ScrollTrigger measurements once preloader settles
   useEffect(() => {
     if (!introDone) return;
@@ -83,28 +114,36 @@ export function App() {
   }, []);
 
   return (
+    <div className="relative min-h-[100svh] w-full bg-[#050505] text-white">
+      <a href="#main-content" className="visually-hidden skip-link">
+        Skip to main content
+      </a>
+
+      <FilmGrain />
+
+      {!introDone && !reducedMotion && (
+        <Preloader onComplete={handleIntroComplete} />
+      )}
+
+      <Header visible={introDone} />
+
+      <main id="main-content" className="relative w-full">
+        <Hero ready={introDone} />
+        <TeaserSequence />
+        <Newsletter />
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+
+export function App() {
+  return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-[100svh] w-full bg-[#050505] text-white">
-        <a href="#main-content" className="visually-hidden skip-link">
-          Skip to main content
-        </a>
-
-        <FilmGrain />
-
-        {!introDone && !reducedMotion && (
-          <Preloader onComplete={handleIntroComplete} />
-        )}
-
-        <Header visible={introDone} />
-
-        <main id="main-content" className="relative w-full">
-          <Hero ready={introDone} />
-          <TeaserSequence />
-          <Newsletter />
-        </main>
-
-        <Footer />
-      </div>
+      <AudioProvider>
+        <AuraLandingContent />
+      </AudioProvider>
     </MotionConfig>
   );
 }

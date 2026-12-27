@@ -19,6 +19,9 @@ A monochrome, typography-first Coming Soon landing page for **AURA GPT**, an ind
 ├── src/
 │   ├── animations/
 │   │   └── motionConfig.ts         # Shared easing curves and timing tokens
+│   ├── audio/
+│   │   ├── AudioContext.tsx        # Session preference, autoplay guard, reduced-audio mode
+│   │   └── auraAudioEngine.ts      # Original procedural Web Audio synthesizer & master bus
 │   ├── components/
 │   │   ├── AuraLogo.tsx            # Official rounded-chevron A emblem
 │   │   ├── AuraWordmark.tsx        # Official custom AURA GPT vector wordmark
@@ -30,6 +33,7 @@ A monochrome, typography-first Coming Soon landing page for **AURA GPT**, an ind
 │   │   ├── LogoReveal.tsx          # Reusable stroke-to-solid A reveal
 │   │   ├── Newsletter.tsx          # Accessible launch notification signup
 │   │   ├── Preloader.tsx           # 6-beat cinematic opening sequence
+│   │   ├── SoundToggle.tsx         # Minimal accessible Sound On/Off control
 │   │   └── TeaserSequence.tsx      # Compositions A–D (Identity, Typography, Anticipation, Reveal)
 │   ├── config/
 │   │   └── site.ts                 # Brand copy, endpoint, and social URL config
@@ -110,6 +114,15 @@ VITE_GITHUB_URL=https://github.com/your-org
 ```
 
 When unset, LinkedIn and GitHub render as muted non-interactive labels so no placeholder or fake links ship.
+
+## Cinematic Sound Design
+
+An optional, restrained procedural sound experience built entirely with the native **Web Audio API** (zero external audio files, zero licensing ambiguity, and zero impact on page completeness when muted):
+
+- **Sound on by default**: Attempts to start immediately on load and remembers mute/unmute state for the current session in `sessionStorage` (`aura-sound-preference`). When browser autoplay policy suspends `AudioContext` on first load, audio unlocks seamlessly on the visitor's first interaction anywhere on the page. Users can mute or re-enable anytime via the visible **Sound On / Sound Off** control.
+- **Original synthesis palette**: Open-fifth low-frequency cinematic drone (`D1 / A1 / D2`), evolving dark atmospheric room texture, custom 4.6s stereo dark-gallery convolution reverb, soft reverse swells, brushed-titanium modal logo resonance, stereo-panned gentle whooshes, and a restrained low-end impact passed through a mastering limiter to prevent sudden spikes.
+- **GSAP-synchronized**: Cue playback is locked directly to GSAP timeline callbacks in the Preloader, Hero entrance, Final Reveal (`COMING SOON.`), and `LogoReveal`. Scroll chapters use non-repetitive, cooldown-gated cues plus smooth continuous ambient filter modulation.
+- **Reduced-motion & reduced-audio support**: Automatically shifts to a calm, lower-gain ambient mode (disabling reverse swells, spatial pans, and impacts) when `prefers-reduced-motion: reduce` or `prefers-reduced-audio: reduce` is enabled. Smoothly fades out on mute, tab hide, and exit.
 
 ## Accessibility & Motion
 

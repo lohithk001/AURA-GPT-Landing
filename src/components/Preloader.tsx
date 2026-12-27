@@ -3,6 +3,8 @@ import gsap from 'gsap';
 import { AuraLogo } from './AuraLogo';
 import { AuraWordmark } from './AuraWordmark';
 import { HorizonFlare } from './HorizonFlare';
+import { SoundToggle } from './SoundToggle';
+import { useAuraAudio } from '../audio/AudioContext';
 
 interface PreloaderProps {
   onComplete: () => void;
@@ -21,6 +23,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const completedRef = useRef(false);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const { engine, registerPreloaderElapsed } = useAuraAudio();
 
   const finish = useCallback(() => {
     if (completedRef.current) return;
@@ -31,6 +34,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
   const handleSkip = useCallback(() => {
     const el = overlayRef.current;
     tlRef.current?.kill();
+    engine.playTransitionExhale(0, 0.55);
     if (!el) {
       finish();
       return;
@@ -41,7 +45,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
       ease: 'power2.out',
       onComplete: finish,
     });
-  }, [finish]);
+  }, [engine, finish]);
 
   useEffect(() => {
     const el = overlayRef.current;
@@ -65,6 +69,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
       const wordmark = el.querySelector<HTMLElement>('[data-beat="wordmark"]');
       const sweep = el.querySelector<HTMLElement>('[data-beat="sweep"]');
       const skipBtn = el.querySelector<HTMLElement>('[data-beat="skip"]');
+      const soundBtn = el.querySelector<HTMLElement>('[data-beat="sound"]');
 
       strokes.forEach((path) => {
         const len = path.getTotalLength();
@@ -80,14 +85,27 @@ export function Preloader({ onComplete }: PreloaderProps) {
       gsap.set(flare, { scaleX: 0.04, scaleY: 0.6, opacity: 0 });
       gsap.set(wordmark, { yPercent: 120, opacity: 0, scale: 0.97 });
       gsap.set(sweep, { xPercent: -130, opacity: 0 });
-      gsap.set(skipBtn, { opacity: 0 });
+      gsap.set([skipBtn, soundBtn], { opacity: 0 });
 
       const tl = gsap.timeline({
         onComplete: finish,
       });
       tlRef.current = tl;
+      registerPreloaderElapsed(() => tl.time());
 
-      tl.to(skipBtn, { opacity: 1, duration: 0.45, ease: 'power2.out' }, 0.4);
+      tl.to([skipBtn, soundBtn], { opacity: 1, duration: 0.45, ease: 'power2.out' }, 0.32);
+
+      // Synchronized audio beats locked directly to the GSAP timeline clock
+      tl.call(() => engine.playOriginIgnite(0), undefined, 0.2)
+        .call(() => engine.playSpatialWhoosh(0, 1.05, 'center-out', 0.072), undefined, 0.32)
+        .call(() => engine.playReverseSwell(0, 0.56, 0.14), undefined, 0.64)
+        .call(() => {
+          engine.playCinematicImpact(0, 0.85);
+          engine.playLogoResonance(0.02, 1.0);
+        }, undefined, 1.18)
+        .call(() => engine.playWordmarkLift(0), undefined, 1.45)
+        .call(() => engine.playSpatialWhoosh(0, 0.95, 'ltr', 0.088), undefined, 1.92)
+        .call(() => engine.playTransitionExhale(0, 0.88), undefined, 2.82);
 
       // Beat 2: pure black → pinpoint light node → anamorphic silver horizon flare
       tl.to(
@@ -185,10 +203,11 @@ export function Preloader({ onComplete }: PreloaderProps) {
     }, el);
 
     return () => {
+      registerPreloaderElapsed(null);
       document.body.style.overflow = prevOverflow;
       ctx.revert();
     };
-  }, [finish]);
+  }, [engine, finish, registerPreloaderElapsed]);
 
   return (
     <div
@@ -244,12 +263,20 @@ export function Preloader({ onComplete }: PreloaderProps) {
         </div>
       </div>
 
+      {/* Discreet keyboard-accessible sound opt-in control */}
+      <div
+        data-beat="sound"
+        className="fixed bottom-6 left-6 md:bottom-9 md:left-12"
+      >
+        <SoundToggle variant="preloader" />
+      </div>
+
       {/* Discreet keyboard-accessible skip control */}
       <button
         type="button"
         data-beat="skip"
         onClick={handleSkip}
-        className="fixed bottom-7 right-6 md:bottom-10 md:right-12 font-mono text-[10px] tracking-[0.26em] uppercase text-[#8A8A8A] transition-colors duration-300 hover:text-white cursor-pointer"
+        className="fixed bottom-6 right-6 md:bottom-9 md:right-12 inline-flex min-h-[36px] items-center font-mono text-[10px] tracking-[0.26em] uppercase text-[#8A8A8A] transition-colors duration-300 hover:text-white cursor-pointer"
         aria-label="Skip opening animation"
       >
         Skip

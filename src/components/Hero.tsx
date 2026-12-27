@@ -6,6 +6,7 @@ import { AuraWordmark } from './AuraWordmark';
 import { HorizonFlare } from './HorizonFlare';
 import { SITE_CONFIG } from '../config/site';
 import { MOTION } from '../animations/motionConfig';
+import { useAuraAudio } from '../audio/AudioContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -18,6 +19,7 @@ export function Hero({ ready }: HeroProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  const { engine } = useAuraAudio();
 
   // Entrance choreography synchronized with preloader handoff
   useEffect(() => {
@@ -52,6 +54,14 @@ export function Hero({ ready }: HeroProps) {
       const tl = gsap.timeline({
         defaults: { ease: MOTION.gsapEditorial },
       });
+
+      // Gentle air swell & stereo horizon sweep locked to the Hero entrance
+      tl.call(() => engine.playWordmarkLift(0), undefined, 0.16)
+        .call(
+          () => engine.playSpatialWhoosh(0, 1.25, 'ltr', 0.068),
+          undefined,
+          0.62
+        );
 
       tl.to(
         rails,
@@ -120,7 +130,7 @@ export function Hero({ ready }: HeroProps) {
     }, section);
 
     return () => ctx.revert();
-  }, [ready, reducedMotion]);
+  }, [engine, ready, reducedMotion]);
 
   // Scroll-linked parallax exit
   useEffect(() => {
